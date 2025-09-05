@@ -1,0 +1,25 @@
+import React from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertTriangle, Zap } from "lucide-react";
+
+export default function CapacityWarning({ totalAmperage, meterAmperage }) {
+  const percentage = (totalAmperage / meterAmperage) * 100;
+  
+  return (
+    <Alert variant="destructive" className="mx-4 mt-2 border-red-200 bg-red-50">
+      <AlertTriangle className="h-4 w-4" />
+      <AlertDescription className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Zap className="w-4 h-4" />
+          <span>
+            <strong>Sobrecarga del Medidor:</strong> Los circuitos suman {totalAmperage}A 
+            pero el medidor es de {meterAmperage}A ({percentage.toFixed(0)}%)
+          </span>
+        </div>
+        <div className="text-xs font-mono bg-red-100 px-2 py-1 rounded">
+          {totalAmperage - meterAmperage}A de exceso
+        </div>
+      </AlertDescription>
+    </Alert>
+  );
+}

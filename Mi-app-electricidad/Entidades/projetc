@@ -1,0 +1,133 @@
+{
+  "name": "Project",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Nombre del proyecto"
+    },
+    "dimensions": {
+      "type": "object",
+      "properties": {
+        "length": {
+          "type": "number",
+          "description": "Largo en metros"
+        },
+        "width": {
+          "type": "number",
+          "description": "Ancho en metros"
+        }
+      }
+    },
+    "floor_to_ceiling_height": {
+      "type": "number",
+      "description": "Altura piso a cielo en metros"
+    },
+    "meter_amperage": {
+      "type": "number",
+      "description": "Amperaje del medidor en amperios",
+      "minimum": 16,
+      "maximum": 200,
+      "default": 32
+    },
+    "regulation": {
+      "type": "string",
+      "description": "Normativa aplicable",
+      "enum": [
+        "REBT (España)",
+        "SEC (Chile)",
+        "NOM (México)",
+        "IRAM (Argentina)",
+        "RETIE (Colombia)"
+      ],
+      "default": "REBT (España)"
+    },
+    "walls": {
+      "type": "array",
+      "description": "Paredes del proyecto",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "start": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            }
+          },
+          "end": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            }
+          },
+          "length": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "electrical_elements": {
+      "type": "array",
+      "description": "Elementos eléctricos del proyecto",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "subtype": {
+            "type": "string"
+          },
+          "position": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            }
+          },
+          "height": {
+            "type": "number"
+          },
+          "amperage": {
+            "type": "number"
+          },
+          "power": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "in_progress",
+        "completed"
+      ],
+      "default": "draft"
+    }
+  },
+  "required": [
+    "name"
+  ]
+}

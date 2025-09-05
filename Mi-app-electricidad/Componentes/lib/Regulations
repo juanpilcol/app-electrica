@@ -1,0 +1,100 @@
+export const regulationsData = {
+  "REBT (España)": {
+    heights: {
+      outlets: 0.3,
+      switches: 1.0,
+      wallLights: 2.0
+    },
+    protections: {
+      lightingAmps: 10,
+      outletsAmps: 16,
+      kitchenAmps: 25,
+      bathroomAmps: 16
+    },
+    cables: {
+      lightingSection: 1.5,
+      outletsSection: 2.5,
+      kitchenSection: 4.0,
+    }
+  },
+  "SEC (Chile)": {
+    heights: {
+      outlets: 0.4,
+      switches: 1.2,
+      wallLights: 2.1
+    },
+    protections: {
+      lightingAmps: 10,
+      outletsAmps: 16,
+      kitchenAmps: 20,
+      bathroomAmps: 16
+    },
+    cables: {
+      lightingSection: 1.5,
+      outletsSection: 2.5,
+      kitchenSection: 2.5,
+    }
+  },
+  "NOM (México)": {
+    heights: {
+      outlets: 0.5,
+      switches: 1.2,
+      wallLights: 2.0
+    },
+    protections: {
+      lightingAmps: 15,
+      outletsAmps: 20,
+      kitchenAmps: 20,
+      bathroomAmps: 20
+    },
+    cables: {
+      lightingSection: 2.08, // AWG 14
+      outletsSection: 3.31, // AWG 12
+      kitchenSection: 5.26, // AWG 10
+    }
+  },
+  "IRAM (Argentina)": {
+    heights: {
+      outlets: 0.3,
+      switches: 1.1,
+      wallLights: 2.1
+    },
+    protections: {
+      lightingAmps: 10,
+      outletsAmps: 16,
+      kitchenAmps: 20,
+      bathroomAmps: 16
+    },
+    cables: {
+      lightingSection: 1.5,
+      outletsSection: 2.5,
+      kitchenSection: 2.5,
+    }
+  },
+  "RETIE (Colombia)": {
+    heights: {
+      outlets: 0.4,
+      switches: 1.2,
+      wallLights: 2.0
+    },
+    protections: {
+      lightingAmps: 15,
+      outletsAmps: 20,
+      kitchenAmps: 20,
+      bathroomAmps: 20
+    },
+    cables: {
+      lightingSection: 2.08, // AWG 14
+      outletsSection: 3.31, // AWG 12
+      kitchenSection: 5.26, // AWG 10
+    }
+  }
+};
+
+export const regulationsList = [
+    { value: "REBT (España)", label: "REBT (España)" },
+    { value: "SEC (Chile)", label: "SEC (Chile)" },
+    { value: "NOM (México)", label: "NOM (México)" },
+    { value: "IRAM (Argentina)", label: "IRAM (Argentina)" },
+    { value: "RETIE (Colombia)", label: "RETIE (Colombia)" }
+];

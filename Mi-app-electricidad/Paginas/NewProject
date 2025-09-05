@@ -1,0 +1,337 @@
+
+import React, { useState } from "react";
+import { Project } from "@/entities/Project";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ArrowLeft, Save, Ruler, Home, FileText, Zap } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { regulationsList } from "@/components/lib/regulations";
+
+export default function NewProjectPage() {
+  const navigate = useNavigate();
+  const [isCreating, setIsCreating] = useState(false);
+  const [error, setError] = useState("");
+  const [formData, setFormData] = useState({
+    name: "",
+    dimensions: {
+      length: "",
+      width: ""
+    },
+    floor_to_ceiling_height: "2.5",
+    meter_amperage: "32", // Added meter_amperage with a default value
+    regulation: "REBT (España)"
+  });
+
+  const handleInputChange = (field, value) => {
+    if (field.includes(".")) {
+      const [parent, child] = field.split(".");
+      setFormData(prev => ({
+        ...prev,
+        [parent]: {
+          ...prev[parent],
+          [child]: value
+        }
+      }));
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        [field]: value
+      }));
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    
+    if (!formData.name.trim()) {
+      setError("El nombre del proyecto es obligatorio");
+      return;
+    }
+
+    if (!formData.dimensions.length || !formData.dimensions.width) {
+      setError("Las dimensiones del espacio son obligatorias");
+      return;
+    }
+
+    // New validation for meter_amperage
+    if (!formData.meter_amperage || parseInt(formData.meter_amperage) < 16) {
+      setError("El amperaje del medidor debe ser mínimo 16A");
+      return;
+    }
+
+    setIsCreating(true);
+
+    try {
+      const projectData = {
+        ...formData,
+        dimensions: {
+          length: parseFloat(formData.dimensions.length),
+          width: parseFloat(formData.dimensions.width)
+        },
+        floor_to_ceiling_height: parseFloat(formData.floor_to_ceiling_height),
+        meter_amperage: parseInt(formData.meter_amperage), // Convert to integer
+        walls: [],
+        electrical_elements: [],
+        status: "draft"
+      };
+
+      const newProject = await Project.create(projectData);
+      navigate(createPageUrl(`ProjectEditor?id=${newProject.id}`));
+    } catch (error) {
+      setError("Error al crear el proyecto. Inténtalo de nuevo.");
+      console.error("Error creating project:", error);
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-6">
+      <div className="max-w-4xl mx-auto">
+        {/* Header */}
+        <div className="flex items-center gap-4 mb-8">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => navigate(createPageUrl("Home"))}
+            className="hover:bg-white"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </Button>
+          <div>
+            <h1 className="text-3xl font-bold text-slate-900">Nuevo Proyecto</h1>
+            <p className="text-slate-600 mt-1">Configura los parámetros básicos de tu instalación eléctrica</p>
+          </div>
+        </div>
+
+        {error && (
+          <Alert variant="destructive" className="mb-6">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <div className="grid lg:grid-cols-3 gap-8">
+          {/* Formulario Principal */}
+          <div className="lg:col-span-2">
+            <Card className="shadow-lg border-0 bg-white/80 backdrop-blur">
+              <CardHeader className="border-b border-slate-100">
+                <CardTitle className="flex items-center gap-2 text-slate-900">
+                  <FileText className="w-5 h-5 text-blue-600" />
+                  Información del Proyecto
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-8">
+                <form onSubmit={handleSubmit} className="space-y-8">
+                  {/* Información Básica */}
+                  <div className="space-y-6">
+                    <div className="space-y-2">
+                      <Label htmlFor="name" className="text-slate-700 font-medium">
+                        Nombre del Proyecto *
+                      </Label>
+                      <Input
+                        id="name"
+                        value={formData.name}
+                        onChange={(e) => handleInputChange("name", e.target.value)}
+                        placeholder="Ej: Casa Familiar - Planta Baja"
+                        className="h-12 text-base"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="regulation" className="text-slate-700 font-medium">
+                        Normativa Aplicable
+                      </Label>
+                      <Select 
+                        value={formData.regulation}
+                        onValueChange={(value) => handleInputChange("regulation", value)}
+                      >
+                        <SelectTrigger className="h-12 text-base">
+                          <SelectValue placeholder="Seleccionar normativa..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {regulationsList.map((reg) => (
+                            <SelectItem key={reg.value} value={reg.value}>
+                              {reg.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {/* New field for Meter Amperage */}
+                    <div className="space-y-2">
+                      <Label htmlFor="meter_amperage" className="text-slate-700 font-medium flex items-center gap-2">
+                        <Zap className="w-4 h-4 text-orange-600" />
+                        Amperaje del Medidor (A) *
+                      </Label>
+                      <Select
+                        value={formData.meter_amperage}
+                        onValueChange={(value) => handleInputChange("meter_amperage", value)}
+                      >
+                        <SelectTrigger className="h-12 text-base">
+                          <SelectValue placeholder="Seleccionar amperaje..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="16">16A - Básico</SelectItem>
+                          <SelectItem value="25">25A - Residencial pequeño</SelectItem>
+                          <SelectItem value="32">32A - Residencial estándar</SelectItem>
+                          <SelectItem value="40">40A - Residencial grande</SelectItem>
+                          <SelectItem value="50">50A - Comercial pequeño</SelectItem>
+                          <SelectItem value="63">63A - Comercial medio</SelectItem>
+                          <SelectItem value="80">80A - Comercial grande</SelectItem>
+                          <SelectItem value="100">100A - Industrial pequeño</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  {/* Dimensiones */}
+                  <div className="space-y-6 pt-6 border-t border-slate-100">
+                    <h3 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                      <Ruler className="w-5 h-5 text-blue-600" />
+                      Dimensiones del Espacio
+                    </h3>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="space-y-2">
+                        <Label htmlFor="length" className="text-slate-700 font-medium">
+                          Largo (metros) *
+                        </Label>
+                        <Input
+                          id="length"
+                          type="number"
+                          step="0.1"
+                          min="0.1"
+                          value={formData.dimensions.length}
+                          onChange={(e) => handleInputChange("dimensions.length", e.target.value)}
+                          placeholder="Ej: 8.5"
+                          className="h-12 text-base"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="width" className="text-slate-700 font-medium">
+                          Ancho (metros) *
+                        </Label>
+                        <Input
+                          id="width"
+                          type="number"
+                          step="0.1"
+                          min="0.1"
+                          value={formData.dimensions.width}
+                          onChange={(e) => handleInputChange("dimensions.width", e.target.value)}
+                          placeholder="Ej: 6.2"
+                          className="h-12 text-base"
+                        />
+                      </div>
+
+                      <div className="space-y-2 md:col-span-2">
+                        <Label htmlFor="height" className="text-slate-700 font-medium">
+                          Altura Piso a Cielo (metros)
+                        </Label>
+                        <Input
+                          id="height"
+                          type="number"
+                          step="0.1"
+                          min="2.0"
+                          value={formData.floor_to_ceiling_height}
+                          onChange={(e) => handleInputChange("floor_to_ceiling_height", e.target.value)}
+                          className="h-12 text-base"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end gap-4 pt-6">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => navigate(createPageUrl("Home"))}
+                      disabled={isCreating}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button
+                      type="submit"
+                      className="bg-blue-600 hover:bg-blue-700 px-8"
+                      disabled={isCreating}
+                    >
+                      {isCreating ? (
+                        "Creando..."
+                      ) : (
+                        <>
+                          <Save className="w-4 h-4 mr-2" />
+                          Crear y Continuar
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Panel de Ayuda */}
+          <div className="space-y-6">
+            <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+              <CardHeader>
+                <CardTitle className="text-blue-900 flex items-center gap-2">
+                  <Home className="w-5 h-5" />
+                  Consejos
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-sm text-blue-800 space-y-3">
+                <p>
+                  <strong>Dimensiones:</strong> Mide el espacio con precisión. 
+                  Estas medidas serán la base para todos los cálculos.
+                </p>
+                <p>
+                  <strong>Amperaje del Medidor:</strong> Esto determina la capacidad 
+                  máxima de tu instalación. Consulta con tu compañía eléctrica.
+                </p>
+                <p>
+                  <strong>Normativa:</strong> Selecciona la normativa de tu país 
+                  para cálculos precisos y cumplimiento legal.
+                </p>
+              </CardContent>
+            </Card>
+
+            {/* New card for typical amperages */}
+            <Card className="border-orange-200 bg-gradient-to-br from-orange-50 to-orange-100">
+              <CardHeader>
+                <CardTitle className="text-orange-900 flex items-center gap-2">
+                  <Zap className="w-5 h-5" />
+                  Amperajes Típicos
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-sm text-orange-800 space-y-2">
+                <div className="flex justify-between">
+                  <span>Apartamento pequeño:</span>
+                  <span className="font-medium">25-32A</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Casa familiar:</span>
+                  <span className="font-medium">40-50A</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Casa grande:</span>
+                  <span className="font-medium">63-80A</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Local comercial:</span>
+                  <span className="font-medium">80-100A</span>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

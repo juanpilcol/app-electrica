@@ -1,0 +1,149 @@
+import React, { useState, useEffect } from "react";
+import { Project } from "@/entities/Project";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { 
+  Plus, 
+  FolderOpen, 
+  HelpCircle, 
+  Zap, 
+  FileText, 
+  Calendar,
+  ChevronRight,
+  Globe
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
+
+import WelcomeSection from "../components/home/WelcomeSection";
+import ProjectCard from "../components/home/ProjectCard";
+import QuickActions from "../components/home/QuickActions";
+
+export default function HomePage() {
+  const [projects, setProjects] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    loadProjects();
+  }, []);
+
+  const loadProjects = async () => {
+    try {
+      const data = await Project.list("-updated_date", 6);
+      setProjects(data);
+    } catch (error) {
+      console.error("Error loading projects:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
+      <div className="max-w-7xl mx-auto p-6">
+        <WelcomeSection projectCount={projects.length} />
+        
+        <QuickActions />
+
+        {/* Proyectos Recientes */}
+        <div className="mt-12">
+          <div className="flex items-center justify-between mb-8">
+            <div>
+              <h2 className="text-2xl font-bold text-slate-900">Proyectos Recientes</h2>
+              <p className="text-slate-600 mt-1">Continúa donde lo dejaste</p>
+            </div>
+            {projects.length > 0 && (
+              <Button variant="outline" className="gap-2">
+                <FolderOpen className="w-4 h-4" />
+                Ver Todos
+              </Button>
+            )}
+          </div>
+
+          {isLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {Array(3).fill(0).map((_, i) => (
+                <Card key={i} className="animate-pulse">
+                  <CardHeader>
+                    <div className="h-4 bg-slate-200 rounded w-3/4"></div>
+                    <div className="h-3 bg-slate-200 rounded w-1/2 mt-2"></div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="h-20 bg-slate-200 rounded"></div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : projects.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {projects.map((project) => (
+                <ProjectCard key={project.id} project={project} />
+              ))}
+            </div>
+          ) : (
+            <Card className="border-dashed border-2 border-slate-300 bg-white/50">
+              <CardContent className="flex flex-col items-center justify-center py-16">
+                <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4">
+                  <FileText className="w-8 h-8 text-slate-400" />
+                </div>
+                <h3 className="text-xl font-semibold text-slate-900 mb-2">
+                  No hay proyectos aún
+                </h3>
+                <p className="text-slate-600 text-center mb-6 max-w-md">
+                  Crea tu primer proyecto eléctrico y comienza a diseñar instalaciones profesionales
+                </p>
+                <Link to={createPageUrl("NewProject")}>
+                  <Button className="bg-blue-600 hover:bg-blue-700 gap-2">
+                    <Plus className="w-4 h-4" />
+                    Crear Primer Proyecto
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
+        {/* Información Adicional */}
+        <div className="mt-16 grid grid-cols-1 md:grid-cols-2 gap-8">
+          <Card className="bg-gradient-to-r from-orange-50 to-orange-100 border-orange-200">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-orange-900">
+                <Globe className="w-5 h-5" />
+                Normativa Española
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-orange-800">
+                ElectroPlan Pro está optimizado para cumplir con el REBT 
+                (Reglamento Electrotécnico para Baja Tensión) español.
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-gradient-to-r from-blue-50 to-blue-100 border-blue-200">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-blue-900">
+                <HelpCircle className="w-5 h-5" />
+                ¿Necesitas ayuda?
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-blue-800 mb-3">
+                Consulta nuestra guía completa para sacar el máximo provecho de la herramienta.
+              </p>
+              <Link to={createPageUrl("Help")}>
+                <Button variant="outline" size="sm" className="gap-2">
+                  Ver Tutorial
+                  <ChevronRight className="w-4 h-4" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

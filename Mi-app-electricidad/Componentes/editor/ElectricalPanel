@@ -1,0 +1,79 @@
+
+import React from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { 
+  Zap, 
+  Power, 
+  Lightbulb, 
+  ToggleLeft,
+  Plug
+} from "lucide-react";
+
+const electricalElements = [
+  {
+    category: "Enchufes",
+    items: [
+      { id: "outlet-simple", name: "Enchufe Simple", icon: Plug, type: "outlet", subtype: "simple" },
+      { id: "outlet-double", name: "Enchufe Doble", icon: Plug, type: "outlet", subtype: "double" },
+      { id: "outlet-triple", name: "Enchufe Triple", icon: Plug, type: "outlet", subtype: "triple" },
+      { id: "outlet-power", name: "Enchufe Fuerza", icon: Power, type: "outlet", subtype: "power" }
+    ]
+  },
+  {
+    category: "Interruptores", 
+    items: [
+      { id: "switch-simple", name: "Interruptor Simple", icon: ToggleLeft, type: "switch", subtype: "simple" },
+      { id: "switch-double", name: "Interruptor Doble", icon: ToggleLeft, type: "switch", subtype: "double" },
+      { id: "switch-triple", name: "Interruptor Triple", icon: ToggleLeft, type: "switch", subtype: "triple" },
+      { id: "switch-commuted", name: "Conmutado", icon: ToggleLeft, type: "switch", subtype: "commuted" }
+    ]
+  },
+  {
+    category: "Luminarias",
+    items: [
+      { id: "light-ceiling", name: "Luz de Techo", icon: Lightbulb, type: "light", subtype: "ceiling" },
+      { id: "light-wall", name: "Aplique Pared", icon: Lightbulb, type: "light", subtype: "wall" },
+      { id: "light-spot", name: "Foco Empotrado", icon: Lightbulb, type: "light", subtype: "spot" },
+      { id: "light-led", name: "Tira LED", icon: Lightbulb, type: "light", subtype: "led" }
+    ]
+  }
+];
+
+export default function ElectricalPanel({ onElementSelect }) {
+  return (
+    <Card className="w-80 m-0 shadow-none border-0 rounded-none h-full flex flex-col">
+      <CardHeader className="pb-4 border-b border-slate-100 sticky top-0 bg-white/80 backdrop-blur-sm z-10">
+        <CardTitle className="flex items-center gap-2 text-slate-900">
+          <Zap className="w-5 h-5 text-orange-600" />
+          Elementos Eléctricos
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="p-4 space-y-6 overflow-y-auto flex-1">
+        {electricalElements.map((category) => (
+          <div key={category.category} className="space-y-3">
+            <h3 className="font-medium text-slate-700 text-sm uppercase tracking-wide">
+              {category.category}
+            </h3>
+            <div className="space-y-2">
+              {category.items.map((item) => (
+                <Button
+                  key={item.id}
+                  variant="outline"
+                  className="w-full justify-start gap-3 h-12 hover:bg-orange-50 hover:border-orange-200 hover:text-orange-700"
+                  onClick={() => onElementSelect(item)}
+                >
+                  <div className="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center">
+                    <item.icon className="w-4 h-4 text-orange-600" />
+                  </div>
+                  <span className="flex-1 text-left text-sm">{item.name}</span>
+                </Button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}

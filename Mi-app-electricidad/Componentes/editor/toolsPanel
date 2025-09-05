@@ -1,0 +1,145 @@
+
+import React, { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  MousePointer,
+  Move,
+  Minus,
+  Square,
+  Trash2,
+  Ruler,
+  FolderPlus, // New icon for 'New Project'
+  Save,       // New icon for 'Save Project'
+  FolderOpen  // New icon for 'Load Project'
+} from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+const tools = [
+  { id: "select", icon: MousePointer, label: "Seleccionar", shortcut: "V" },
+  { id: "move", icon: Move, label: "Mover", shortcut: "M" },
+  { id: "wall", icon: Minus, label: "Dibujar Pared", shortcut: "W" },
+  { id: "rectangle", icon: Square, label: "Rectángulo", shortcut: "R" },
+  { id: "measure", icon: Ruler, label: "Medir", shortcut: "D" },
+  { id: "delete", icon: Trash2, label: "Borrar", shortcut: "Del" }
+];
+
+// Define a list of available normativas (standards)
+const normativas = [
+  { id: "NTE_INEC_2200", label: "NTE INEN 2200" },
+  { id: "NEC_SE_2015", label: "NEC-SE 2015" },
+  { id: "ACI_318_19", label: "ACI 318-19" },
+  { id: "ISO_9001", label: "ISO 9001" },
+];
+
+export default function ToolsPanel({ selectedTool, onToolSelect }) {
+  const [selectedNormativa, setSelectedNormativa] = useState(normativas[0].id); // State to manage the selected normativa
+
+  // Handler for project management actions
+  const handleProjectAction = (action) => {
+    console.log(`Acción de proyecto: ${action}`);
+    // In a real application, this would trigger specific project handling logic
+    switch (action) {
+      case "new":
+        alert("Crear nuevo proyecto...");
+        break;
+      case "save":
+        alert("Guardar proyecto actual...");
+        break;
+      case "load":
+        alert("Cargar proyecto existente...");
+        break;
+      default:
+        break;
+    }
+  };
+
+  return (
+    <div className="w-64 p-4 flex flex-col gap-4"> {/* Increased gap between sections */}
+      {/* Normativa Selector Card */}
+      <Card>
+        <CardHeader className="p-4 pb-2">
+          <CardTitle className="text-slate-900">Normativa</CardTitle>
+        </CardHeader>
+        <CardContent className="p-4 pt-0">
+          <Select value={selectedNormativa} onValueChange={setSelectedNormativa}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Selecciona una normativa" />
+            </SelectTrigger>
+            <SelectContent>
+              {normativas.map((norm) => (
+                <SelectItem key={norm.id} value={norm.id}>
+                  {norm.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </CardContent>
+      </Card>
+
+      {/* Herramientas Card (existing, now wrapped in Card for consistency) */}
+      <Card>
+        <CardHeader className="p-4 pb-2">
+          <CardTitle className="text-slate-900">Herramientas</CardTitle>
+        </CardHeader>
+        <CardContent className="p-4 pt-0 space-y-2">
+          {tools.map((tool) => (
+            <Button
+              key={tool.id}
+              variant={selectedTool === tool.id ? "default" : "outline"}
+              className={`w-full justify-start gap-3 h-12 ${
+                selectedTool === tool.id
+                  ? "bg-blue-600 text-white"
+                  : "hover:bg-slate-50"
+              }`}
+              onClick={() => onToolSelect(tool.id)}
+            >
+              <tool.icon className="w-4 h-4" />
+              <span className="flex-1 text-left">{tool.label}</span>
+              <span className="text-xs opacity-70">{tool.shortcut}</span>
+            </Button>
+          ))}
+        </CardContent>
+      </Card>
+
+      {/* Project Management Card */}
+      <Card>
+        <CardHeader className="p-4 pb-2">
+          <CardTitle className="text-slate-900">Gestión de Proyectos</CardTitle>
+        </CardHeader>
+        <CardContent className="p-4 pt-0 space-y-2">
+          <Button
+            className="w-full justify-start gap-3 h-12"
+            variant="outline"
+            onClick={() => handleProjectAction("new")}
+          >
+            <FolderPlus className="w-4 h-4" />
+            <span className="flex-1 text-left">Nuevo Proyecto</span>
+          </Button>
+          <Button
+            className="w-full justify-start gap-3 h-12"
+            variant="outline"
+            onClick={() => handleProjectAction("save")}
+          >
+            <Save className="w-4 h-4" />
+            <span className="flex-1 text-left">Guardar Proyecto</span>
+          </Button>
+          <Button
+            className="w-full justify-start gap-3 h-12"
+            variant="outline"
+            onClick={() => handleProjectAction("load")}
+          >
+            <FolderOpen className="w-4 h-4" />
+            <span className="flex-1 text-left">Cargar Proyecto</span>
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

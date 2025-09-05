@@ -1,0 +1,93 @@
+import React from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Euro, TrendingUp, Calculator } from "lucide-react";
+
+export default function CostSummary({ materials }) {
+  const subtotal = materials.reduce((sum, material) => sum + material.total, 0);
+  const iva = subtotal * 0.21; // 21% IVA
+  const total = subtotal + iva;
+
+  const categoryTotals = materials.reduce((acc, material) => {
+    acc[material.category] = (acc[material.category] || 0) + material.total;
+    return acc;
+  }, {});
+
+  const sortedCategories = Object.entries(categoryTotals)
+    .sort(([,a], [,b]) => b - a);
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Resumen de Costos */}
+      <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-green-900">
+            <Euro className="w-5 h-5" />
+            Resumen de Costos
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex justify-between items-center py-2">
+            <span className="text-green-800">Subtotal:</span>
+            <span className="font-semibold text-green-900">€{subtotal.toFixed(2)}</span>
+          </div>
+          <div className="flex justify-between items-center py-2 border-t border-green-200">
+            <span className="text-green-800">IVA (21%):</span>
+            <span className="font-semibold text-green-900">€{iva.toFixed(2)}</span>
+          </div>
+          <div className="flex justify-between items-center py-3 border-t-2 border-green-300">
+            <span className="text-lg font-bold text-green-900">Total:</span>
+            <span className="text-xl font-bold text-green-900">€{total.toFixed(2)}</span>
+          </div>
+          
+          <div className="mt-4 p-3 bg-white/60 rounded-lg">
+            <p className="text-xs text-green-700">
+              * Los precios son orientativos y pueden variar según proveedor y zona geográfica
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Desglose por Categorías */}
+      <Card className="bg-white/80 backdrop-blur">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Calculator className="w-5 h-5 text-blue-600" />
+            Desglose por Categorías
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {sortedCategories.map(([category, amount], index) => {
+            const percentage = (amount / subtotal) * 100;
+            return (
+              <div key={category} className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-700 font-medium">{category}</span>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="text-xs">
+                      {percentage.toFixed(1)}%
+                    </Badge>
+                    <span className="font-semibold">€{amount.toFixed(2)}</span>
+                  </div>
+                </div>
+                <div className="w-full bg-slate-200 rounded-full h-2">
+                  <div 
+                    className="bg-blue-600 h-2 rounded-full transition-all duration-500"
+                    style={{ width: `${percentage}%` }}
+                  ></div>
+                </div>
+              </div>
+            );
+          })}
+
+          <div className="mt-6 p-3 bg-slate-50 rounded-lg">
+            <div className="flex items-center gap-2 text-slate-600 text-sm">
+              <TrendingUp className="w-4 h-4" />
+              <span>Mayor inversión en {sortedCategories[0]?.[0]} ({((sortedCategories[0]?.[1] || 0) / subtotal * 100).toFixed(1)}%)</span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

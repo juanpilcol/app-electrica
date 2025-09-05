@@ -1,0 +1,321 @@
+
+import React, { useState, useEffect } from "react";
+import { Project } from "@/entities/Project";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ArrowLeft, Download, Calculator, FileSpreadsheet } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { regulationsData } from "@/components/lib/regulations";
+
+import ProjectSelector from "../components/materials/ProjectSelector";
+import CircuitCalculations from "../components/materials/CircuitCalculations";
+import MaterialsTable from "../components/materials/MaterialsTable";
+import CostSummary from "../components/materials/CostSummary";
+
+export default function MaterialsListPage() {
+  const navigate = useNavigate();
+  const [projects, setProjects] = useState([]);
+  const [selectedProject, setSelectedProject] = useState(null);
+  const [calculations, setCalculations] = useState(null);
+  const [materials, setMaterials] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    loadProjects();
+  }, []);
+
+  useEffect(() => {
+    if (selectedProject) {
+      calculateMaterials();
+    }
+  }, [selectedProject]);
+
+  const loadProjects = async () => {
+    try {
+      const data = await Project.list("-updated_date");
+      setProjects(data);
+      if (data.length > 0) {
+        setSelectedProject(data[0]);
+      }
+    } catch (error) {
+      console.error("Error loading projects:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const calculateMaterials = () => {
+    if (!selectedProject || !selectedProject.electrical_elements) return;
+    
+    const regulation = regulationsData[selectedProject.regulation] || regulationsData["REBT (España)"];
+
+    // Calcular circuitos automáticamente
+    const circuits = calculateCircuits(selectedProject.electrical_elements, regulation);
+    
+    // Calcular longitudes de cables
+    const cableCalculations = calculateCableLengths(selectedProject);
+    
+    // Generar lista de materiales
+    const materialsList = generateMaterialsList(selectedProject, circuits, cableCalculations, regulation);
+
+    setCalculations({ circuits, cables: cableCalculations });
+    setMaterials(materialsList);
+  };
+
+  const calculateCircuits = (elements, regulation) => {
+    const circuits = {
+      lighting: { elements: [], load: 0, amperage: regulation.protections.lightingAmps },
+      outlets: { elements: [], load: 0, amperage: regulation.protections.outletsAmps },
+      kitchen: { elements: [], load: 0, amperage: regulation.protections.kitchenAmps },
+      bathroom: { elements: [], load: 0, amperage: regulation.protections.bathroomAmps }
+    };
+
+    elements.forEach(element => {
+      if (element.type === "light") {
+        circuits.lighting.elements.push(element);
+        circuits.lighting.load += element.power || 60;
+      } else if (element.type === "outlet") {
+        if (element.subtype === "power") {
+          circuits.kitchen.elements.push(element);
+          circuits.kitchen.load += 3500;
+        } else {
+          circuits.outlets.elements.push(element);
+          circuits.outlets.load += 1500;
+        }
+      } else if (element.type === "switch") {
+        circuits.lighting.elements.push(element);
+      }
+    });
+
+    return circuits;
+  };
+
+  const calculateCableLengths = (project) => {
+    const dimensions = project.dimensions || { length: 0, width: 0 };
+    const elements = project.electrical_elements || [];
+    
+    // Estimación simplificada de longitudes de cable
+    const avgDistance = Math.sqrt(dimensions.length * dimensions.width) * 0.6;
+    const totalElements = elements.length;
+    
+    return {
+      mainFeeder: Math.max(5, avgDistance * 0.8),
+      circuitCables: totalElements * avgDistance * 1.2,
+      totalLength: Math.max(5, avgDistance * 0.8) + (totalElements * avgDistance * 1.2)
+    };
+  };
+
+  const generateMaterialsList = (project, circuits, cables, regulation) => {
+    const materials = [];
+    
+    // Cables
+    materials.push({
+      category: "Cables",
+      item: `Cable RZ1-K 3x${regulation.cables.outletsSection} mm² (Enchufes)`,
+      quantity: Math.ceil(cables.totalLength * 0.6),
+      unit: "m",
+      unitPrice: 2.85,
+      total: Math.ceil(cables.totalLength * 0.6) * 2.85
+    });
+    materials.push({
+      category: "Cables",
+      item: `Cable RZ1-K 3x${regulation.cables.lightingSection} mm² (Alumbrado)`,
+      quantity: Math.ceil(cables.totalLength * 0.4),
+      unit: "m",
+      unitPrice: 1.95,
+      total: Math.ceil(cables.totalLength * 0.4) * 1.95
+    });
+
+    // Tubos protectores
+    materials.push({
+      category: "Tubos",
+      item: "Tubo corrugado Ø20mm", 
+      quantity: Math.ceil(cables.totalLength * 0.8),
+      unit: "m",
+      unitPrice: 0.45,
+      total: Math.ceil(cables.totalLength * 0.8) * 0.45
+    });
+
+    // Elementos de conexión
+    const totalElements = project.electrical_elements?.length || 0;
+    materials.push({
+      category: "Conexiones",
+      item: "Cajas de derivación 80x80",
+      quantity: Math.ceil(totalElements * 0.3),
+      unit: "ud",
+      unitPrice: 1.25,
+      total: Math.ceil(totalElements * 0.3) * 1.25
+    });
+
+    // Protecciones
+    Object.entries(circuits).forEach(([, circuit]) => {
+        if(circuit.elements.length > 0) {
+            materials.push({
+                category: "Protecciones", 
+                item: `Interruptor automático ${circuit.amperage}A`,
+                quantity: 1,
+                unit: "ud",
+                unitPrice: 12.50,
+                total: 12.50
+            });
+        }
+    });
+
+    materials.push({
+      category: "Protecciones",
+      item: "Diferencial 25A/30mA",
+      quantity: 2,
+      unit: "ud", 
+      unitPrice: 45.80,
+      total: 2 * 45.80
+    });
+
+    // Elementos eléctricos específicos
+    if (project.electrical_elements) {
+      const elementCounts = {};
+      project.electrical_elements.forEach(element => {
+        const key = `${element.type}-${element.subtype}`;
+        elementCounts[key] = (elementCounts[key] || 0) + 1;
+      });
+
+      Object.entries(elementCounts).forEach(([key, count]) => {
+        const [type, subtype] = key.split("-");
+        let itemName = "";
+        let price = 0;
+
+        if (type === "outlet") {
+          itemName = `Enchufe ${subtype === "simple" ? "simple" : subtype === "double" ? "doble" : "triple"}`;
+          price = subtype === "simple" ? 3.20 : subtype === "double" ? 5.40 : 8.60;
+        } else if (type === "switch") {
+          itemName = `Interruptor ${subtype}`;
+          price = subtype === "simple" ? 4.80 : 7.20;
+        } else if (type === "light") {
+          itemName = `Punto de luz ${subtype}`;
+          price = 2.10;
+        }
+
+        if (itemName && price) { // Only add if item and price are determined
+          materials.push({
+            category: "Elementos",
+            item: itemName,
+            quantity: count,
+            unit: "ud",
+            unitPrice: price,
+            total: count * price
+          });
+        }
+      });
+    }
+
+    return materials;
+  };
+
+  const exportToPDF = () => {
+    // Implementar exportación a PDF
+    alert("Función de exportar a PDF próximamente disponible.");
+  };
+
+  const exportToExcel = () => {
+    if (materials.length === 0 || !selectedProject) return;
+    
+    const headers = ["Categoría", "Material", "Cantidad", "Unidad", "Precio Unitario (€)", "Total (€)"];
+    const rows = materials.map(m => [
+      m.category,
+      m.item,
+      m.quantity,
+      m.unit,
+      m.unitPrice.toFixed(2),
+      m.total.toFixed(2)
+    ]);
+
+    let csvContent = "data:text/csv;charset=utf-8," 
+      + headers.join(",") + "\n" 
+      + rows.map(e => e.join(",")).join("\n");
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `${selectedProject.name}_materiales.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-6">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="flex items-center gap-4 mb-8">
+          <Button
+            variant="outline"
+            size="icon" 
+            onClick={() => navigate(createPageUrl("Home"))}
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </Button>
+          <div>
+            <h1 className="text-3xl font-bold text-slate-900">Lista de Materiales</h1>
+            <p className="text-slate-600 mt-1">Cálculos automáticos y lista completa de materiales</p>
+          </div>
+        </div>
+
+        {isLoading ? (
+          <div className="text-center py-16">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+            <p className="mt-4 text-slate-600">Cargando proyectos...</p>
+          </div>
+        ) : (
+          <div className="space-y-8">
+            {/* Selector de Proyecto */}
+            <ProjectSelector 
+              projects={projects}
+              selectedProject={selectedProject}
+              onProjectSelect={setSelectedProject}
+            />
+
+            {selectedProject && (
+              <>
+                {/* Cálculos de Circuitos */}
+                <CircuitCalculations calculations={calculations} />
+
+                {/* Tabla de Materiales */}
+                <MaterialsTable materials={materials} />
+
+                {/* Resumen de Costos */}
+                <CostSummary materials={materials} />
+
+                {/* Acciones de Exportación */}
+                <Card className="bg-white/80 backdrop-blur">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <FileSpreadsheet className="w-5 h-5 text-green-600" />
+                      Exportar Resultados
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="flex gap-4">
+                    <Button 
+                      onClick={exportToPDF}
+                      className="gap-2 bg-red-600 hover:bg-red-700"
+                    >
+                      <Download className="w-4 h-4" />
+                      Exportar PDF
+                    </Button>
+                    <Button 
+                      onClick={exportToExcel}
+                      variant="outline"
+                      className="gap-2"
+                    >
+                      <Calculator className="w-4 h-4" />
+                      Exportar Excel
+                    </Button>
+                  </CardContent>
+                </Card>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

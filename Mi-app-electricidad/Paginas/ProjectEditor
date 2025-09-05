@@ -1,0 +1,297 @@
+import React, { useState, useEffect } from "react";
+import { Project } from "@/entities/Project";
+import { useNavigate } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { 
+  ArrowLeft, 
+  Save, 
+  Undo, 
+  Redo, 
+  Grid, 
+  FileText, 
+  Maximize2, 
+  Minimize2,
+  Settings,
+  Zap,
+  AlertTriangle
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+
+import DrawingCanvas from "../components/editor/DrawingCanvas";
+import ToolsPanel from "../components/editor/ToolsPanel";
+import ElectricalPanel from "../components/editor/ElectricalPanel";
+import PropertiesPanel from "../components/editor/PropertiesPanel";
+import CapacityWarning from "../components/editor/CapacityWarning";
+
+export default function ProjectEditorPage() {
+  const navigate = useNavigate();
+  const [project, setProject] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+  
+  const [selectedTool, setSelectedTool] = useState("select");
+  const [selectedElement, setSelectedElement] = useState(null);
+  const [elementToPlace, setElementToPlace] = useState(null);
+  const [isMaximized, setIsMaximized] = useState(false);
+  const [showRightPanel, setShowRightPanel] = useState(true);
+
+  useEffect(() => {
+    loadProject();
+  }, []);
+
+  const loadProject = async () => {
+    try {
+      const urlParams = new URLSearchParams(window.location.search);
+      const projectId = urlParams.get("id");
+      
+      if (!projectId) {
+        setError("ID de proyecto no encontrado");
+        setIsLoading(false);
+        return;
+      }
+
+      const projectData = await Project.get(projectId);
+      setProject(projectData);
+    } catch (error) {
+      setError("Error al cargar el proyecto");
+      console.error("Error loading project:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const saveProject = async () => {
+    if (!project) return;
+    try {
+      await Project.update(project.id, project);
+      // Aquí podrías añadir un toast de "Guardado correctamente"
+    } catch (error) {
+      setError("Error al guardar el proyecto");
+      console.error("Error saving project:", error);
+    }
+  };
+
+  const calculateTotalAmperage = () => {
+    if (!project?.electrical_elements) return 0;
+    
+    // Group elements by their circuit type and find the maximum amperage for each
+    const circuitAmperages = {
+      lighting: 0, // General lighting circuit
+      outlets: 0,  // General outlets circuit
+      kitchen: 0,  // Kitchen specific power outlets (e.g., for appliances)
+      bathroom: 0, // Bathroom specific power outlets
+      // Add other specific circuits if needed, e.g., HVAC, laundry
+    };
+
+    project.electrical_elements.forEach(element => {
+      // Assuming 'elementType' defines the broad category (e.g., 'electrical')
+      // And 'type' defines the specific electrical component (e.g., 'light', 'outlet')
+      // And 'subtype' gives more detail (e.g., 'power' for outlets)
+      if (element.elementType === 'electrical') {
+        if (element.type === "light") {
+          // For lighting, assume a standard circuit amperage or sum if multiple lights are on one circuit
+          // For simplicity, taking the max or a default if lights share a circuit, or sum if each is on its own
+          // This logic might need refinement based on how circuits are modeled.
+          // For now, let's assume lights contribute to a 'lighting' circuit, defaulting to 10A if not specified.
+          circuitAmperages.lighting = Math.max(circuitAmperages.lighting, element.amperage || 10);
+        } else if (element.type === "outlet") {
+          if (element.subtype === "power") { // Specific power outlets like kitchen appliances
+            circuitAmperages.kitchen = Math.max(circuitAmperages.kitchen, element.amperage || 25);
+          } else if (element.subtype === "bathroom") { // Bathroom outlets
+            circuitAmperages.bathroom = Math.max(circuitAmperages.bathroom, element.amperage || 20);
+          } else { // General outlets
+            circuitAmperages.outlets = Math.max(circuitAmperages.outlets, element.amperage || 16);
+          }
+        }
+        // Add logic for other electrical element types if they exist (e.g., HVAC, water heater)
+      }
+    });
+
+    // Sum the maximum amperages of each distinct circuit type
+    // This is a simplified approach, a more complex one would involve calculating total load
+    // based on actual connected devices/appliances and diversity factors.
+    return Object.values(circuitAmperages).reduce((sum, amp) => sum + amp, 0);
+  };
+
+  const isOverCapacity = () => {
+    // Default meter amperage to a common value if not set, e.g., 32A or 60A, depending on context.
+    const meterAmperage = project?.meter_amperage || 32; 
+    return calculateTotalAmperage() > meterAmperage;
+  };
+
+  // The previous event handlers (handleSelectOnCanvas, handleSelectFromElectricalPanel,
+  // handleToolSelect, handleUpdateElement) are now handled inline in the JSX
+  // for brevity and direct state manipulation as shown in the outline.
+
+  if (isLoading) {
+    return (
+      <div className="h-screen bg-slate-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-slate-600">Cargando proyecto...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !project) {
+    return (
+      <div className="h-screen bg-slate-50 p-6 flex items-center justify-center">
+        <Alert variant="destructive" className="max-w-md">
+          <AlertDescription>{error || "Proyecto no encontrado. Vuelve a la página de inicio."}</AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`h-screen bg-slate-100 flex flex-col ${isMaximized ? 'fixed inset-0 z-50' : ''}`}>
+      {/* Header Mejorado */}
+      <div className="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between shadow-sm">
+        <div className="flex items-center gap-4">
+          <Button 
+            variant="outline" 
+            size="icon" 
+            onClick={() => navigate(createPageUrl("Home"))}
+            className="hover:bg-slate-50"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </Button>
+          
+          <div className="flex items-center gap-3">
+            <FileText className="w-5 h-5 text-blue-600" />
+            <div>
+              <h1 className="font-semibold text-slate-900">{project.name}</h1>
+              <div className="flex items-center gap-4 text-sm text-slate-500">
+                <span>{project.dimensions?.length}m × {project.dimensions?.width}m</span>
+                <Badge variant="outline" className="gap-1">
+                  <Zap className="w-3 h-3" />
+                  {project.meter_amperage || 'N/A'}A {/* Display meter amperage or N/A */}
+                </Badge>
+                <span>{project.regulation}</span>
+              </div>
+            </div>
+          </div>
+
+          {isOverCapacity() && (
+            <Badge variant="destructive" className="gap-1 animate-pulse">
+              <AlertTriangle className="w-3 h-3" />
+              Sobrecarga Total ({calculateTotalAmperage()}A)
+            </Badge>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button 
+            variant="outline" 
+            size="icon" 
+            className="hover:bg-slate-50"
+            onClick={() => setIsMaximized(!isMaximized)}
+          >
+            {isMaximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          </Button>
+          <Button variant="outline" size="icon" className="hover:bg-slate-50" disabled> {/* Disabled for now */}
+            <Undo className="w-4 h-4" />
+          </Button>
+          <Button variant="outline" size="icon" className="hover:bg-slate-50" disabled> {/* Disabled for now */}
+            <Redo className="w-4 h-4" />
+          </Button>
+          <Button variant="outline" size="icon" className="hover:bg-slate-50" disabled> {/* Disabled for now */}
+            <Grid className="w-4 h-4" />
+          </Button>
+          <Button 
+            variant="outline"
+            onClick={() => setShowRightPanel(!showRightPanel)}
+            className="gap-2"
+          >
+            <Settings className="w-4 h-4" />
+            {showRightPanel ? 'Ocultar Panel' : 'Mostrar Panel'}
+          </Button>
+          <Button onClick={saveProject} className="bg-blue-600 hover:bg-blue-700 gap-2">
+            <Save className="w-4 h-4" />
+            Guardar
+          </Button>
+        </div>
+      </div>
+
+      {/* Warning de Capacidad */}
+      {isOverCapacity() && (
+        <CapacityWarning 
+          totalAmperage={calculateTotalAmperage()}
+          meterAmperage={project.meter_amperage || 32} // Pass default if not set
+        />
+      )}
+
+      <div className="flex flex-1 overflow-hidden">
+        {/* Panel de Herramientas Flotante */}
+        <Card className="absolute top-24 left-4 z-10 bg-white/95 backdrop-blur border-slate-200 shadow-lg">
+          <ToolsPanel 
+            selectedTool={selectedTool}
+            onToolSelect={(tool) => {
+              setSelectedTool(tool);
+              setElementToPlace(null);
+              setSelectedElement(null);
+            }}
+          />
+        </Card>
+
+        {/* Lienzo de Dibujo - Área Principal */}
+        <div className="flex-1 bg-slate-50 relative">
+          <DrawingCanvas
+            project={project}
+            selectedTool={selectedTool}
+            elementToPlace={elementToPlace}
+            onProjectUpdate={setProject}
+            onElementSelect={(element) => {
+              setSelectedElement(element);
+              setElementToPlace(null);
+              setSelectedTool("select");
+            }}
+            onPlacementComplete={() => {
+              setElementToPlace(null);
+              setSelectedTool("select");
+            }}
+          />
+        </div>
+
+        {/* Panel Derecho Colapsable */}
+        {showRightPanel && (
+          <div className="w-80 bg-white border-l border-slate-200 overflow-y-auto">
+            {selectedElement ? (
+              <PropertiesPanel 
+                key={selectedElement.id}
+                element={selectedElement}
+                onElementUpdate={(updatedElement) => {
+                  if (!updatedElement.id) return;
+                  
+                  let isWall = updatedElement.elementType === 'wall';
+                  
+                  const update = (items) => items.map(item => item.id === updatedElement.id ? updatedElement : item);
+
+                  setProject(prev => ({
+                      ...prev,
+                      walls: isWall ? update(prev.walls) : prev.walls,
+                      electrical_elements: !isWall ? update(prev.electrical_elements) : prev.electrical_elements
+                  }));
+                  setSelectedElement(updatedElement);
+                }}
+                onClose={() => setSelectedElement(null)}
+              />
+            ) : (
+              <ElectricalPanel 
+                onElementSelect={(elementTemplate) => {
+                  setElementToPlace(elementTemplate);
+                  setSelectedTool("place-electrical");
+                  setSelectedElement(null);
+                }}
+              />
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,86 @@
+import React from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Lightbulb, Target, Wrench, DollarSign } from "lucide-react";
+
+export default function TipsSection() {
+  const tips = [
+    {
+      title: "Planificación Eficiente",
+      icon: Target,
+      color: "from-blue-500 to-blue-600",
+      tips: [
+        "Dibuja primero toda la planta antes de colocar elementos",
+        "Agrupa elementos por zonas para facilitar el cableado",
+        "Considera futuras necesidades eléctricas",
+        "Revisa dos veces las medidas antes de finalizar"
+      ]
+    },
+    {
+      title: "Optimización de Costos", 
+      icon: DollarSign,
+      color: "from-green-500 to-green-600",
+      tips: [
+        "Minimiza la longitud de cables agrupando circuitos",
+        "Usa la potencia justa en cada luminaria",
+        "Considera enchufes dobles en lugar de múltiples simples",
+        "Planifica el tablero cerca del punto de entrada"
+      ]
+    },
+    {
+      title: "Mejores Prácticas",
+      icon: Wrench,
+      color: "from-purple-500 to-purple-600", 
+      tips: [
+        "Guarda el proyecto frecuentemente",
+        "Usa nombres descriptivos para identificar zonas",
+        "Exporta copias de seguridad regularmente",
+        "Valida cálculos con un instalador profesional"
+      ]
+    },
+    {
+      title: "Consejos de Seguridad",
+      icon: Lightbulb,
+      color: "from-orange-500 to-orange-600",
+      tips: [
+        "Respeta siempre las alturas mínimas normativas",
+        "No sobrecarges los circuitos (máx 80% capacidad)",
+        "Instala diferenciales en todos los circuitos",
+        "Considera tomas adicionales para futuras necesidades"
+      ]
+    }
+  ];
+
+  return (
+    <div className="mb-12">
+      <div className="flex items-center gap-3 mb-6">
+        <Lightbulb className="w-6 h-6 text-orange-600" />
+        <h2 className="text-2xl font-bold text-slate-900">Tips y Consejos</h2>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {tips.map((tipSection, index) => (
+          <Card key={index} className="border-slate-200 hover:shadow-lg transition-shadow duration-300">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-3">
+                <div className={`w-10 h-10 bg-gradient-to-r ${tipSection.color} rounded-lg flex items-center justify-center`}>
+                  <tipSection.icon className="w-5 h-5 text-white" />
+                </div>
+                <span className="text-slate-900">{tipSection.title}</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ul className="space-y-3">
+                {tipSection.tips.map((tip, tipIndex) => (
+                  <li key={tipIndex} className="flex items-start gap-3">
+                    <div className="w-2 h-2 bg-slate-300 rounded-full mt-2 flex-shrink-0"></div>
+                    <span className="text-sm text-slate-600 leading-relaxed">{tip}</span>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}

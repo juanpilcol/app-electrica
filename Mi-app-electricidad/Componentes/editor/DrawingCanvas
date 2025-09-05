@@ -1,0 +1,387 @@
+import React, { useRef, useEffect, useState, useCallback } from "react";
+
+export default function DrawingCanvas({ 
+  project, 
+  selectedTool, 
+  elementToPlace, 
+  onProjectUpdate, 
+  onElementSelect,
+  onPlacementComplete
+}) {
+  const canvasRef = useRef(null);
+  const containerRef = useRef(null);
+  const [scale, setScale] = useState(1);
+  const [pan, setPan] = useState({ x: 40, y: 40 });
+  
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [startPoint, setStartPoint] = useState(null);
+  const [currentPoint, setCurrentPoint] = useState(null);
+  const [isDrawingRectangle, setIsDrawingRectangle] = useState(false);
+
+  const getCanvasCoordinates = useCallback((e) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left - pan.x) / scale,
+      y: (e.clientY - rect.top - pan.y) / scale,
+    };
+  }, [pan, scale]);
+
+  const drawGrid = useCallback((ctx, width, height) => {
+    const gridSize = 20 * scale;
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 0.5;
+    ctx.globalAlpha = 0.8;
+
+    // Líneas verticales
+    for (let x = pan.x % gridSize; x < width; x += gridSize) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+      ctx.stroke();
+    }
+
+    // Líneas horizontales
+    for (let y = pan.y % gridSize; y < height; y += gridSize) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1.0;
+  }, [pan, scale]);
+
+  const drawWall = useCallback((ctx, wall) => {
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(wall.start.x, wall.start.y);
+    ctx.lineTo(wall.end.x, wall.end.y);
+    ctx.stroke();
+
+    // Mostrar medida
+    const midX = (wall.start.x + wall.end.x) / 2;
+    const midY = (wall.start.y + wall.end.y) / 2;
+    ctx.fillStyle = "#475569";
+    ctx.font = "14px system-ui";
+    ctx.textAlign = "center";
+    const text = `${wall.length?.toFixed(1) || 0}m`;
+    
+    // Fondo blanco para el texto
+    const textWidth = ctx.measureText(text).width;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.fillRect(midX - textWidth/2 - 4, midY - 12, textWidth + 8, 18);
+    
+    ctx.fillStyle = "#475569";
+    ctx.fillText(text, midX, midY + 3);
+  }, []);
+
+  const drawElectricalElement = useCallback((ctx, element) => {
+    ctx.fillStyle = "#ea580c";
+    ctx.strokeStyle = "#9a3412";
+    ctx.lineWidth = 2;
+
+    const { x, y } = element.position;
+    
+    // Dibujar según el tipo de elemento
+    switch (element.type) {
+      case "outlet":
+        ctx.fillStyle = element.subtype === "power" ? "#dc2626" : "#ea580c";
+        ctx.fillRect(x - 10, y - 10, 20, 20);
+        ctx.strokeRect(x - 10, y - 10, 20, 20);
+        // Agregar símbolos según el subtipo
+        ctx.fillStyle = "white";
+        ctx.font = "12px system-ui";
+        ctx.textAlign = "center";
+        const symbol = element.subtype === "double" ? "=" : element.subtype === "triple" ? "≡" : "○";
+        ctx.fillText(symbol, x, y + 4);
+        break;
+        
+      case "switch":
+        ctx.beginPath();
+        ctx.arc(x, y, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Línea del interruptor
+        ctx.strokeStyle = "white";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x - 6, y);
+        ctx.lineTo(x + 6, y);
+        ctx.stroke();
+        break;
+        
+      case "light":
+        ctx.beginPath();
+        ctx.arc(x, y, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Agregar rayos de luz
+        ctx.strokeStyle = "#9a3412";
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 8; i++) {
+          const angle = (i * Math.PI * 2) / 8;
+          ctx.beginPath();
+          ctx.moveTo(x + Math.cos(angle) * 14, y + Math.sin(angle) * 14);
+          ctx.lineTo(x + Math.cos(angle) * 18, y + Math.sin(angle) * 18);
+          ctx.stroke();
+        }
+        break;
+        
+      default:
+        ctx.fillRect(x - 8, y - 8, 16, 16);
+    }
+  }, []);
+
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const { width, height } = canvas;
+    
+    ctx.clearRect(0, 0, width, height);
+    
+    // Dibujar grilla
+    drawGrid(ctx, width, height);
+    
+    ctx.save();
+    ctx.translate(pan.x, pan.y);
+    ctx.scale(scale, scale);
+
+    // Dibujar paredes
+    if (project.walls) {
+      project.walls.forEach(wall => drawWall(ctx, wall));
+    }
+
+    // Dibujar elementos eléctricos
+    if (project.electrical_elements) {
+      project.electrical_elements.forEach(element => drawElectricalElement(ctx, element));
+    }
+
+    // Dibujar línea temporal mientras se dibuja pared
+    if (isDrawing && startPoint && currentPoint && selectedTool === 'wall') {
+      ctx.strokeStyle = "rgba(234, 88, 12, 0.7)";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([8, 4]);
+      ctx.beginPath();
+      ctx.moveTo(startPoint.x, startPoint.y);
+      ctx.lineTo(currentPoint.x, currentPoint.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    
+    // Dibujar rectángulo temporal
+    if (isDrawingRectangle && startPoint && currentPoint && selectedTool === 'rectangle') {
+      ctx.strokeStyle = "rgba(59, 130, 246, 0.7)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([5, 5]);
+      const width = currentPoint.x - startPoint.x;
+      const height = currentPoint.y - startPoint.y;
+      ctx.strokeRect(startPoint.x, startPoint.y, width, height);
+      ctx.setLineDash([]);
+    }
+    
+    // Dibujar elemento a colocar
+    if (elementToPlace && currentPoint) {
+      ctx.globalAlpha = 0.6;
+      drawElectricalElement(ctx, { ...elementToPlace, position: currentPoint });
+      ctx.globalAlpha = 1.0;
+    }
+
+    ctx.restore();
+  }, [project, scale, pan, isDrawing, isDrawingRectangle, startPoint, currentPoint, elementToPlace, drawGrid, drawWall, drawElectricalElement, selectedTool]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    const canvas = canvasRef.current;
+    if (!container || !canvas) return;
+
+    const resizeObserver = new ResizeObserver(entries => {
+      for (let entry of entries) {
+        const { width, height } = entry.contentRect;
+        canvas.width = width;
+        canvas.height = height;
+        draw();
+      }
+    });
+
+    resizeObserver.observe(container);
+    return () => resizeObserver.disconnect();
+  }, [draw]);
+
+  useEffect(() => {
+    draw();
+  }, [draw]);
+  
+  const handleMouseDown = (e) => {
+    if (selectedTool === 'wall' || selectedTool === 'rectangle') {
+      e.preventDefault();
+      setIsDrawing(selectedTool === 'wall');
+      setIsDrawingRectangle(selectedTool === 'rectangle');
+      const point = getCanvasCoordinates(e);
+      setStartPoint(point);
+      setCurrentPoint(point);
+    }
+  };
+
+  const handleMouseMove = (e) => {
+    const point = getCanvasCoordinates(e);
+    setCurrentPoint(point);
+    
+    if ((isDrawing && selectedTool === 'wall') || (isDrawingRectangle && selectedTool === 'rectangle')) {
+      draw();
+    }
+    if (elementToPlace) {
+      draw();
+    }
+  };
+
+  const handleMouseUp = (e) => {
+    if (isDrawing && selectedTool === 'wall' && startPoint && currentPoint) {
+      const pixelsPerMeter = 20;
+      const length = Math.sqrt(Math.pow(currentPoint.x - startPoint.x, 2) + Math.pow(currentPoint.y - startPoint.y, 2)) / pixelsPerMeter;
+      
+      const newWall = {
+        id: `wall-${Date.now()}`,
+        start: startPoint,
+        end: currentPoint,
+        length: length,
+      };
+
+      onProjectUpdate(prev => ({
+        ...prev,
+        walls: [...(prev.walls || []), newWall],
+      }));
+    }
+    
+    if (isDrawingRectangle && selectedTool === 'rectangle' && startPoint && currentPoint) {
+      // Crear rectángulo como 4 paredes
+      const pixelsPerMeter = 20;
+      const walls = [
+        {
+          id: `wall-${Date.now()}-1`,
+          start: startPoint,
+          end: { x: currentPoint.x, y: startPoint.y },
+          length: Math.abs(currentPoint.x - startPoint.x) / pixelsPerMeter
+        },
+        {
+          id: `wall-${Date.now()}-2`, 
+          start: { x: currentPoint.x, y: startPoint.y },
+          end: currentPoint,
+          length: Math.abs(currentPoint.y - startPoint.y) / pixelsPerMeter
+        },
+        {
+          id: `wall-${Date.now()}-3`,
+          start: currentPoint,
+          end: { x: startPoint.x, y: currentPoint.y },
+          length: Math.abs(currentPoint.x - startPoint.x) / pixelsPerMeter
+        },
+        {
+          id: `wall-${Date.now()}-4`,
+          start: { x: startPoint.x, y: currentPoint.y },
+          end: startPoint,
+          length: Math.abs(currentPoint.y - startPoint.y) / pixelsPerMeter
+        }
+      ];
+
+      onProjectUpdate(prev => ({
+        ...prev,
+        walls: [...(prev.walls || []), ...walls],
+      }));
+    }
+    
+    setIsDrawing(false);
+    setIsDrawingRectangle(false);
+    setStartPoint(null);
+  };
+  
+  const handleCanvasClick = (e) => {
+    const point = getCanvasCoordinates(e);
+
+    if (elementToPlace) {
+      const newElement = {
+        ...elementToPlace,
+        id: `el-${Date.now()}`,
+        position: point,
+      };
+      onProjectUpdate(prev => ({
+          ...prev,
+          electrical_elements: [...(prev.electrical_elements || []), newElement]
+      }));
+      onPlacementComplete();
+      return;
+    }
+
+    if (selectedTool === 'select') {
+      let closestElement = null;
+      let minDistance = 20 / scale;
+
+      (project.walls || []).forEach(wall => {
+        const dx = wall.end.x - wall.start.x;
+        const dy = wall.end.y - wall.start.y;
+        if (dx === 0 && dy === 0) return;
+        const t = ((point.x - wall.start.x) * dx + (point.y - wall.start.y) * dy) / (dx * dx + dy * dy);
+        const clampedT = Math.max(0, Math.min(1, t));
+        const closestPointOnLine = { x: wall.start.x + clampedT * dx, y: wall.start.y + clampedT * dy };
+        const dist = Math.sqrt(Math.pow(point.x - closestPointOnLine.x, 2) + Math.pow(point.y - closestPointOnLine.y, 2));
+
+        if (dist < minDistance) {
+          minDistance = dist;
+          closestElement = {...wall, elementType: 'wall'};
+        }
+      });
+
+      (project.electrical_elements || []).forEach(el => {
+        const dist = Math.sqrt(Math.pow(point.x - el.position.x, 2) + Math.pow(point.y - el.position.y, 2));
+        if (dist < minDistance) {
+          minDistance = dist;
+          closestElement = {...el, elementType: 'electrical'};
+        }
+      });
+      onElementSelect(closestElement);
+    }
+  };
+
+  return (
+    <div ref={containerRef} className="w-full h-full relative">
+      <canvas
+        ref={canvasRef}
+        className="absolute top-0 left-0 w-full h-full cursor-crosshair bg-white"
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        onClick={handleCanvasClick}
+        style={{ imageRendering: "pixelated" }}
+      />
+      
+      {/* Controles de Zoom Mejorados */}
+      <div className="absolute top-4 right-4 flex flex-col gap-2 bg-white/95 backdrop-blur-sm p-2 rounded-lg border border-slate-200 shadow-lg">
+        <button 
+          className="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-slate-100 font-bold text-lg"
+          onClick={() => setScale(s => Math.min(s * 1.3, 5))}
+        >
+          +
+        </button>
+        <div className="text-xs text-center text-slate-600 font-mono">
+          {(scale * 100).toFixed(0)}%
+        </div>
+        <button 
+          className="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-slate-100 font-bold text-lg"
+          onClick={() => setScale(s => Math.max(s / 1.3, 0.2))}
+        >
+          -
+        </button>
+      </div>
+
+      {/* Información del Proyecto */}
+      <div className="absolute bottom-4 left-4 bg-white/95 backdrop-blur px-4 py-3 rounded-lg border border-slate-200 shadow-lg">
+        <div className="text-sm text-slate-600 space-y-1">
+          <div>Paredes: {project.walls?.length || 0}</div>
+          <div>Elementos: {project.electrical_elements?.length || 0}</div>
+          <div>Herramienta: <span className="font-medium capitalize">{selectedTool}</span></div>
+        </div>
+      </div>
+    </div>
+  );
+}
